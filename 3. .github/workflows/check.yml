@@ -1,0 +1,54 @@
+name: Counting Inactivity Alert
+
+on:
+  schedule:
+    - cron: '0 * * * *' # Runs once every hour
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check last message in counting channel
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          INACTIVE_HOURS: 72
+        run: |
+          python3 - << 'EOF'
+          import os, urllib.request, json
+          from datetime import datetime, timezone
+
+          bot_token = os.environ["BOT_TOKEN"]
+          channel_id = os.environ["CHANNEL_ID"]
+          webhook_url = os.environ["WEBHOOK_URL"]
+          limit_hours = int(os.environ["INACTIVE_HOURS"])
+
+          req = urllib.request.Request(
+              f"https://discord.com{channel_id}/messages?limit=5",
+              headers={"Authorization": f"Bot {bot_token}", "User-Agent": "DiscordBot (https://github.com, 1.0)"}
+          )
+          messages = json.loads(urllib.request.urlopen(req).read().decode())
+
+          # Ignore messages from counting#5250 or any other bot
+          human_msgs = [m for m in messages if not m.get("author", {}).get("bot")]
+          if not human_msgs:
+              exit(0)
+
+          latest = human_msgs[0]
+          last_time = datetime.fromisoformat(latest["timestamp"])
+          idle_hours = (datetime.now(timezone.utc) - last_time).total_seconds() / 3600
+
+          # Alert once when idle time hits the threshold
+          if limit_hours <= idle_hours < (limit_hours + 1):
+              payload = json.dumps({
+                  "content": f"⏰ **Counting Alert!** No one has counted in <#{channel_id}> for **{limit_hours} hours**! Someone keep the streak alive!"
+              }).encode("utf-8")
+              wh_req = urllib.request.Request(
+                  webhook_url,
+                  data=payload,
+                  headers={"Content-Type": "application/json", "User-Agent": "DiscordBot (https://github.com, 1.0)"}
+              )
+              urllib.request.urlopen(wh_req)
+          EOF

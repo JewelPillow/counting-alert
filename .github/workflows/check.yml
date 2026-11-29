@@ -26,7 +26,7 @@ jobs:
           limit_hours = int(os.environ["INACTIVE_HOURS"])
 
           req = urllib.request.Request(
-              f"https://discord.com{channel_id}/messages?limit=5",
+              f"https://discord.com/api/v10/channels/{channel_id}/messages?limit=5",
               headers={"Authorization": f"Bot {bot_token}", "User-Agent": "DiscordBot (https://github.com, 1.0)"}
           )
           messages = json.loads(urllib.request.urlopen(req).read().decode())
